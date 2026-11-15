@@ -495,6 +495,7 @@ export const PL: Record<Cheie, string> = {
   "w.titlu": "Bezpieczna kopia dowodu",
   "w.text": "Zrób kopię dowodu osobistego lub paszportu do jednego celu: zaczernij to, co niepotrzebne, i oznacz ją: dla kogo, w jakim celu i z jaką datą. Wszystko dzieje się w tej przeglądarce; zdjęcie nie jest nigdzie wysyłane.",
   "w.aleg": "Wybierz zdjęcie",
+  "w.specimen": "Wypróbuj na wzorze",
   "w.doua": "Używane są tylko dwa pierwsze zdjęcia: przód i tył.",
   "w.descarc": "Pobierz kopię",
   "w.invit": "Aplikacja {app} sama proponuje też prostokąty, dodaje kod, który każdy może sprawdzić, i wysyła kopię linkiem, który otwiera się raz.",

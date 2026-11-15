@@ -495,6 +495,7 @@ export const NL: Record<Cheie, string> = {
   "w.titlu": "Veilige kopie van een ID",
   "w.text": "Maak een kopie van je ID-kaart of paspoort voor één doel: maak zwart wat niet nodig is en zet erop voor wie hij is, waarvoor en de datum. Alles gebeurt in deze browser; de afbeelding wordt niet geüpload.",
   "w.aleg": "Foto kiezen",
+  "w.specimen": "Proberen met een specimen",
   "w.doua": "Alleen de eerste twee foto's worden gebruikt: de voor- en achterkant.",
   "w.descarc": "Kopie downloaden",
   "w.invit": "De app {app} stelt de vakken ook zelf voor, voegt een code toe die iedereen kan controleren en stuurt de kopie via een link die één keer opent.",

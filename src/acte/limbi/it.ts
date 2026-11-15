@@ -495,6 +495,7 @@ export const IT: Record<Cheie, string> = {
   "w.titlu": "Copia sicura di un documento d'identità",
   "w.text": "Crea una copia della tua carta d'identità o del passaporto per uno scopo preciso: oscura ciò che non serve e contrassegnala con il destinatario, lo scopo e la data. Tutto avviene in questo browser; l'immagine non viene caricata.",
   "w.aleg": "Scegli una foto",
+  "w.specimen": "Prova con un facsimile",
   "w.doua": "Si usano solo le prime due foto: il fronte e il retro.",
   "w.descarc": "Scarica la copia",
   "w.invit": "L'app {app} ti propone anche i riquadri, aggiunge un codice che chiunque può verificare e invia la copia con un link che si apre una volta.",

@@ -495,6 +495,7 @@ export const ES: Record<Cheie, string> = {
   "w.titlu": "Copia segura de un documento de identidad",
   "w.text": "Haz una copia de tu DNI o pasaporte para un fin concreto: tacha lo que no hace falta y márcala con para quién es, para qué y la fecha. Todo ocurre en este navegador; la imagen no se sube.",
   "w.aleg": "Elegir una foto",
+  "w.specimen": "Probar con un espécimen",
   "w.doua": "Solo se usan las dos primeras fotos: el anverso y el reverso.",
   "w.descarc": "Descargar la copia",
   "w.invit": "La aplicación {app} también te propone los recuadros, añade un código que cualquiera puede comprobar y envía la copia con un enlace que se abre una sola vez.",

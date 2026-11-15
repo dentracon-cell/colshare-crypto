@@ -11,6 +11,7 @@ import { A4, deseneazaCopie, foaieA4, fontEticheta, textMarcaj, zonaPoza, type D
 import { piciorHtml } from "./legal.ts";
 import { data, limbaTelefonului, punLimba, t, type Cheie } from "./limba.ts";
 import { invitatie } from "./lansare.ts";
+import { deseneazaSpecimen } from "./specimen-act.ts";
 
 punLimba(limbaTelefonului());
 // The logo leads home, where the app is described (copy audit § 1.11).
@@ -28,6 +29,8 @@ let imagini: ImageBitmap[] = [];
 let manual: Zona[][] = [];
 const ascund = { mrz: true, poza: false };
 let desenez = false;
+/** Who for and what for as the specimen filled them: taken back when a photo of a real ID replaces it. */
+let exemplu: { pentru: string; scop: string } | undefined;
 let trag: { pag: number; x: number; y: number; z: Zona } | undefined;
 const decalaj = Math.random();
 
@@ -45,6 +48,7 @@ el.innerHTML = `<div class="unealta-corp"><div class="unealta-st">
     <li><span class="nr">03</span><div><p class="pas-titlu">${tt("w.pas3")}</p>
       <div class="actiuni"><label class="buton plin ocru" id="aleg">${tt("w.aleg")}<input type="file" id="poza" accept="image/*" multiple hidden></label>
       <button class="buton contur" id="desenez" disabled>${tt("copie.desenez")}</button></div>
+      <div class="actiuni"><button type="button" class="buton mic text" id="specimen">${tt("w.specimen")}</button></div>
       <p class="banda rau" id="fisier-rau" role="alert" hidden>${tt("scan.fisier")}</p>
       <div id="lucru" hidden>
         <div class="cadru" id="pagini"></div>
@@ -135,9 +139,22 @@ $<HTMLInputElement>("poza").addEventListener("change", async (e) => {
     $("fisier-rau").hidden = false;
     return;
   }
-  $("fisier-rau").hidden = true;
   // A third photo is said to be left out, not dropped without a word: the copy has a front and a back (L13).
   $("doua").hidden = toate.length <= 2;
+  // With a photo of their own, the specimen is no longer offered, and its example of who for and what for goes with it
+  // (left as filled, a real ID's copy went out marked for the made-up agency, with no warning: attack round 21, L2).
+  $("specimen").hidden = true;
+  if (exemplu && valoare("pentru") === exemplu.pentru && valoare("scop") === exemplu.scop) {
+    $<HTMLInputElement>("pentru").value = "";
+    $<HTMLInputElement>("scop").value = scopAdresa ? t(scopAdresa) : "";
+  }
+  exemplu = undefined;
+  pun(noi);
+});
+
+/** The pictures to work on: the photos chosen, or the specimen. */
+function pun(noi: ImageBitmap[]): void {
+  $("fisier-rau").hidden = true;
   for (const b of imagini) b.close();
   imagini = noi;
   manual = imagini.map(() => []);
@@ -146,6 +163,19 @@ $<HTMLInputElement>("poza").addEventListener("change", async (e) => {
   $("aleg").classList.replace("plin", "contur");
   $<HTMLButtonElement>("desenez").disabled = false;
   arata();
+}
+
+// "Try with a specimen": a made-up passport page drawn here (./specimen-act.ts), so the black boxes and the marking can
+// be seen before a photo of a real ID is chosen. Who for and what for are filled only when both are empty.
+$("specimen").addEventListener("click", async () => {
+  const specimen = await createImageBitmap(deseneazaSpecimen());
+  if (!valoare("pentru") && !valoare("scop")) {
+    exemplu = { pentru: "Agence du Parc", scop: t("scop.chirie") };
+    $<HTMLInputElement>("pentru").value = exemplu.pentru;
+    $<HTMLInputElement>("scop").value = exemplu.scop;
+  }
+  $("doua").hidden = true;
+  pun([specimen]);
 });
 for (const b of el.querySelectorAll<HTMLButtonElement>("[data-scop]")) b.addEventListener("click", () => { $<HTMLInputElement>("scop").value = b.dataset.scop!; arata(); });
 $<HTMLInputElement>("c-mrz").addEventListener("change", (e) => { ascund.mrz = (e.target as HTMLInputElement).checked; arata(); });
@@ -199,6 +229,13 @@ $("descarc").addEventListener("click", async () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 });
+
+// A link may say what the copy is for (/copie/?for=rental, from the rental guide): that purpose is chosen on arrival.
+const SCOP_ADRESA: Record<string, Cheie> = { rental: "scop.chirie", work: "scop.munca", loan: "scop.credit", visa: "scop.viza", car: "scop.masina", hotel: "scop.hotel" };
+const dinAdresa = new URLSearchParams(location.search).get("for") ?? "";
+// Only the table's own keys: ?for=constructor found Object's and stopped the page (attack round 21, L1).
+const scopAdresa = Object.hasOwn(SCOP_ADRESA, dinAdresa) ? SCOP_ADRESA[dinAdresa] : undefined;
+if (scopAdresa) $<HTMLInputElement>("scop").value = t(scopAdresa);
 
 // The blank sheet and its marking line before any photo, again once the label's font is in.
 arata();
