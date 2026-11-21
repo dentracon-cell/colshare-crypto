@@ -722,6 +722,7 @@ export const NL: Record<Cheie, string> = {
   "negru.din": "Zwartgemaakte kopie van {nume}. Het origineel is ongewijzigd.",
   "negru.descriere": "zwartgemaakt",
   "negru.pdf.eroare": "Deze pdf kan hier niet worden geopend: misschien is hij met een wachtwoord beveiligd.",
+  "pdf.prea-multe": "Deze pdf heeft meer dan 30 pagina’s, dus er zouden pagina’s ontbreken. Splits hem in kleinere delen.",
   "dovada.foaie.titlu": "Deze kopie controleren",
   "dovada.foaie.text": "Scan de code: die zegt voor wie deze kopie is, waarvoor en wanneer hij is gemaakt, ondertekend op de telefoon die hem heeft gemaakt.",
   "dovada.camp.act": "Document",

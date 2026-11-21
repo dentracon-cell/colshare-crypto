@@ -66,14 +66,36 @@ export async function randeazaPdf<C extends PanzaPdf>(pdfjs: PdfJs, date: Uint8A
       g.fillRect(0, 0, w, h);
       await pag.render({ canvasContext: g, canvas: c, viewport: v }).promise;
       const linii: LinieText[] = [];
+      let strambe = 0;
+      const litere = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, "").length;
       for (const it of (await pag.getTextContent()).items) {
         if (!it.str?.trim() || !it.transform) continue;
         const t = pdfjs.Util.transform(v.transform, it.transform);
         const inalt = Math.hypot(t[2], t[3]), x = t[4], y = t[5], lat = (it.width ?? 0) * scara;
         if (inalt < 1 || lat <= 0) continue;
+        // The boxes below are for text running left to right on the drawn page. Text running any other way (a page
+        // with /Rotate, a line turned in its content) would get a box on blank paper beside it, and the black-out's
+        // check, reading the page as drawn, can't read sideways text either: a rotated statement was kept with its
+        // IBAN readable (bug hunt 2026-11-21). A page made mostly of such text is read by OCR, which turns the page
+        // upright first; a turned run on an upright page gets the box below.
+        // A turned run on a page that is otherwise upright (an IBAN printed up the margin of a statement, round 27): the
+        // box around the turned run, on the drawn page, given to each of its letters, so that a match anywhere in it
+        // covers the whole run. Over-covering is the safe side; a page made mostly of turned text still goes to OCR.
+        if (!(t[0] > 0 && Math.abs(t[1]) <= t[0] * 0.05 && t[3] < 0 && Math.abs(t[2]) <= -t[3] * 0.4)) {
+          strambe += litere(it.str);
+          const lung = Math.hypot(t[0], t[1]) || 1, bx = (t[0] / lung) * lat, by = (t[1] / lung) * lat;
+          const xs: number[] = [], ys: number[] = [];
+          for (const u of [-0.25, 1]) for (const s of [0, 1]) { xs.push(x + s * bx + u * t[2]); ys.push(y + s * by + u * t[3]); }
+          const bbox = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+          linii.push({ text: it.str, bbox, chars: [...it.str].map((ch) => ({ text: ch, bbox })) });
+          continue;
+        }
         linii.push({ text: it.str, bbox: { x0: x, y0: y - inalt, x1: x + lat, y1: y + inalt * 0.25 } });
       }
-      out.push({ w, h, imagine: c, linii, text: linii.reduce((s, l) => s + l.text.replace(/[^\p{L}\p{N}]/gu, "").length, 0) >= MIN_TEXT });
+      const drepte = linii.filter((l) => !l.chars).reduce((s, l) => s + litere(l.text), 0);
+      const text = drepte >= MIN_TEXT && strambe <= drepte * 0.1;
+      // A page read by OCR (mostly turned, or a scan) gets its boxes from that reading, not from these.
+      out.push({ w, h, imagine: c, linii: text ? linii : linii.filter((l) => !l.chars), text });
       pag.cleanup();
     }
   } finally {

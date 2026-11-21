@@ -722,6 +722,7 @@ export const PL: Record<Cheie, string> = {
   "negru.din": "Zaczerniona kopia: {nume}. Oryginał się nie zmienił.",
   "negru.descriere": "zaczerniony",
   "negru.pdf.eroare": "Nie można tu otworzyć tego pliku PDF: może być chroniony hasłem.",
+  "pdf.prea-multe": "Ten plik PDF ma ponad 30 stron, więc część stron zostałaby pominięta. Podziel go na mniejsze części.",
   "dovada.foaie.titlu": "Sprawdź tę kopię",
   "dovada.foaie.text": "Zeskanuj kod: pokazuje, dla kogo jest ta kopia, w jakim celu i kiedy powstała, podpisane na telefonie, który ją zrobił.",
   "dovada.camp.act": "Dokument",

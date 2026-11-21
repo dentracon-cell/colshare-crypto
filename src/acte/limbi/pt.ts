@@ -722,6 +722,7 @@ export const PT: Record<Cheie, string> = {
   "negru.din": "Cópia tapada de {nume}. O original não foi alterado.",
   "negru.descriere": "tapado",
   "negru.pdf.eroare": "Este PDF não pode ser aberto aqui: pode estar protegido por palavra-passe.",
+  "pdf.prea-multe": "Este PDF tem mais de 30 páginas, por isso ficariam páginas de fora. Divida-o em partes mais pequenas.",
   "dovada.foaie.titlu": "Verificar esta cópia",
   "dovada.foaie.text": "Leia o código: diz para quem é esta cópia, para quê e quando foi feita, assinado no telemóvel que a fez.",
   "dovada.camp.act": "Documento",

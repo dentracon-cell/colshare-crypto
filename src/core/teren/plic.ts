@@ -55,7 +55,9 @@ export const NUME_CONSTRUCTIE: Record<FelConstructie, string> = {
   casa: "casă", anexa: "anexă", garaj: "garaj", bloc: "bloc de locuințe", "casa-de-vacanta": "casă de vacanță", hala: "hală", "spatiu-comercial": "spațiu comercial", alta: "altă construcție",
 };
 /** A building as noted in the field, in the order seen (matched to the drawn C1, C2… by that order). */
-export interface ConstructieTeren { fel?: FelConstructie; regim?: Regim }
+/** A drawn building as noted in the field or typed at Măsurătoare: what it is, its height regime, and, typed in the
+ *  program only, the surveyor's own description for the memoriu ("casă din cărămidă, acoperiș țiglă"). */
+export interface ConstructieTeren { fel?: FelConstructie; regim?: Regim; descriere?: string }
 export const MAX_CONSTRUCTII_TEREN = 20;
 
 /** The number of levels a height regime names (S+P+2E+M → 5), as Generare CP's LEVELSNO counts them; undefined for a text that is not one. */

@@ -722,6 +722,7 @@ export const ES: Record<Cheie, string> = {
   "negru.din": "Copia con datos ocultos de {nume}. El original no cambia.",
   "negru.descriere": "con datos ocultos",
   "negru.pdf.eroare": "Este PDF no se puede abrir aquí: puede que esté protegido con contraseña.",
+  "pdf.prea-multe": "Este PDF tiene más de 30 páginas, así que quedarían páginas fuera. Divídelo en partes más pequeñas.",
   "dovada.foaie.titlu": "Comprueba esta copia",
   "dovada.foaie.text": "Escanea el código: dice para quién es esta copia, para qué y cuándo se hizo, con la firma del móvil que la hizo.",
   "dovada.camp.act": "Documento",

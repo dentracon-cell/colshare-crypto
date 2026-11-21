@@ -21,21 +21,59 @@ export const MAX_TEXT_CERERE = 600;
 export const aleator = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 const lipeste = (a: Uint8Array, b: Uint8Array) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
 
-/** A package encrypted for a send link: nonce (12) ‖ AES-256-GCM. */
-export async function cripteazaLink(cheie: Uint8Array, pachet: Uint8Array): Promise<Uint8Array> {
-  const k = await crypto.subtle.importKey("raw", cheie as BufferSource, "AES-GCM", false, ["encrypt"]);
-  const nonce = aleator(12);
-  return lipeste(nonce, new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: AAD_LINK }, k, pachet as BufferSource)));
-}
+const AAD_LINK2 = new TextEncoder().encode("papers-link-v2");
+const AAD_CHEIE2 = new TextEncoder().encode("papers-link-v2-key");
+/** The last part of a send link's package (format 2): nonce (12) ‖ AES-GCM of the content key (32) and the body's length (8) ‖ tag (16). */
+export const COADA_LINK = 68;
+/** The format send links are made in; the relay serves the last chunk of a format-2 link only to a client that reads it. */
+export const VERSIUNE_LINK = 2;
 
-/** The package back, or undefined (another key, a byte changed). */
-export async function decripteazaLink(cheie: Uint8Array, sigilat: Uint8Array): Promise<Uint8Array | undefined> {
+const aes = async (cheie: Uint8Array, u: KeyUsage) => crypto.subtle.importKey("raw", cheie as BufferSource, "AES-GCM", false, [u]);
+async function deschidAes(cheie: Uint8Array, sigilat: Uint8Array, aad: Uint8Array): Promise<Uint8Array | undefined> {
   try {
-    const k = await crypto.subtle.importKey("raw", cheie as BufferSource, "AES-GCM", false, ["decrypt"]);
-    return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: sigilat.subarray(0, 12) as BufferSource, additionalData: AAD_LINK }, k, sigilat.subarray(12) as BufferSource));
+    return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: sigilat.subarray(0, 12) as BufferSource, additionalData: aad as BufferSource }, await aes(cheie, "decrypt"), sigilat.subarray(12) as BufferSource));
   } catch {
     return undefined;
   }
+}
+async function sigilezAes(cheie: Uint8Array, clar: Uint8Array, aad: Uint8Array): Promise<Uint8Array> {
+  const nonce = aleator(12);
+  return lipeste(nonce, new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: aad as BufferSource }, await aes(cheie, "encrypt"), clar as BufferSource)));
+}
+
+/**
+ * A package encrypted for a send link (format 2, bug hunt 2026-11-21): the package under a fresh content key, then
+ * that key sealed with the link's key in the last 68 bytes, always whole inside the last chunk (the one the relay
+ * serves once). AES-GCM is a counter stream underneath, so with one key for everything, someone holding the address
+ * read all but the last chunk without using the link up; now the chunks before the last open with nothing they hold.
+ * Format 1 (nonce ‖ AES-GCM of the package under the link's key) still opens: links made by older apps.
+ */
+export async function cripteazaLink(cheie: Uint8Array, pachet: Uint8Array): Promise<Uint8Array> {
+  const kc = aleator(32);
+  const corp = await sigilezAes(kc, pachet, AAD_LINK2);
+  // The key's part never straddles two chunks: past the last chunk's room, it starts a chunk of its own.
+  const rest = corp.length % BUCATA, umplut = rest > BUCATA - COADA_LINK ? BUCATA - rest : 0;
+  const clar = new Uint8Array(40);
+  clar.set(kc);
+  new DataView(clar.buffer).setBigUint64(32, BigInt(corp.length));
+  const coada = await sigilezAes(cheie, clar, AAD_CHEIE2);
+  const out = new Uint8Array(corp.length + umplut + COADA_LINK);
+  out.set(corp);
+  out.set(coada, corp.length + umplut);
+  return out;
+}
+
+/** The package back, or undefined (another key, a byte changed); either format. */
+export async function decripteazaLink(cheie: Uint8Array, sigilat: Uint8Array): Promise<Uint8Array | undefined> {
+  if (sigilat.length >= COADA_LINK + 28) {
+    const cap = await deschidAes(cheie, sigilat.subarray(sigilat.length - COADA_LINK), AAD_CHEIE2);
+    if (cap?.length === 40) {
+      const lung = Number(new DataView(cap.buffer, cap.byteOffset).getBigUint64(32));
+      if (lung > sigilat.length - COADA_LINK || lung < 28) return undefined;
+      return deschidAes(cap.subarray(0, 32), sigilat.subarray(0, lung), AAD_LINK2);
+    }
+  }
+  return deschidAes(cheie, sigilat, AAD_LINK);
 }
 
 export const sigileazaPentruCerere = (publica: Uint8Array, pachet: Uint8Array) => sigileazaPentruLacat(publica, pachet, INFO_CERERE);
@@ -261,7 +299,7 @@ export async function facLink(r: Relay, domeniu: string, pachet: Uint8Array, pro
   const sigilat = await cripteazaLink(cheie, pachet);
   // `rezumatActe`: the digest of the receipt's papers (./deschidere.ts rezumatActe), which colshare.app signs with the
   // opening, so the opening holds only on the receipt for these papers (attack round 14, M6).
-  await urca(r, "link-bucata", { id, s, t: await tokenLink(cheie), ...(rezumatActe ? { r: rezumatActe } : {}) }, sigilat, progres);
+  await urca(r, "link-bucata", { id, s, t: await tokenLink(cheie), v: VERSIUNE_LINK, ...(rezumatActe ? { r: rezumatActe } : {}) }, sigilat, progres);
   return { id, s, adresa: adresaLink(domeniu, id, cheie, f), d: await rezumatPachet(sigilat) };
 }
 
@@ -278,7 +316,7 @@ export async function deschidLinkCuRezumat(r: Relay, id: string, cheie: Uint8Arr
   const { n } = await r<{ n: number }>("link-info", { id });
   let sigilat: Uint8Array, u: string | undefined;
   try {
-    sigilat = await coboara(r, "link-ia", { id, t: await tokenLink(cheie) }, n, progres, (x) => { if (typeof x.u === "string") u = x.u; });
+    sigilat = await coboara(r, "link-ia", { id, t: await tokenLink(cheie), v: VERSIUNE_LINK }, n, progres, (x) => { if (typeof x.u === "string") u = x.u; });
   } catch (e) {
     // The relay refuses a key that isn't the link's, as the decryption would: the link stays for the right one.
     if (e instanceof EroareRelay && e.status === 403) throw new EroareRelay(422, "cheie");
