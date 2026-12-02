@@ -6,7 +6,7 @@ import type { LinieText } from "./innegrire.ts";
 
 /** The part of pdf.js used here. */
 export interface PdfJs {
-  getDocument(src: { data: Uint8Array; standardFontDataUrl?: string; isEvalSupported?: boolean; useSystemFonts?: boolean; maxImageSize?: number }): { promise: Promise<DocPdf>; destroy(): Promise<void> };
+  getDocument(src: { data: Uint8Array; standardFontDataUrl?: string; isEvalSupported?: boolean; useSystemFonts?: boolean; maxImageSize?: number; password?: string }): { promise: Promise<DocPdf>; destroy(): Promise<void> };
   Util: { transform(a: number[], b: number[]): number[] };
 }
 interface DocPdf {
@@ -40,7 +40,7 @@ export interface PaginaRandata<C extends PanzaPdf = PanzaPdf> {
 const MAX_LATURA = 2400;
 /** An image larger than this many pixels inside a PDF is refused before it is decoded: no scan has one (600 dpi A4 is
  * 35 million), and a crafted one held pdf.js for seconds (attack test 2026-11-01, round 8, L8-2), as core/pdf-text.ts. */
-const MAX_PIXELI_IMAGINE = 50_000_000;
+export const MAX_PIXELI_IMAGINE = 50_000_000;
 /** Letters and digits a page needs for its text layer to stand for it. */
 const MIN_TEXT = 30;
 

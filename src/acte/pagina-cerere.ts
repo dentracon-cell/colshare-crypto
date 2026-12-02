@@ -129,7 +129,9 @@ const numarActe = () => sloturi.reduce((x, s) => {
 
 function eroare(e: unknown): string {
   const cod = e instanceof EroareRelay ? e.cod : undefined;
-  const k: Cheie = cod === "inchisa" ? "a.inchisa" : cod === "plina" ? "pg.plina" : cod === "rata" ? "pg.rata" : cod === "oprit" ? "pg.oprit"
+  // A firm's request closed says the firm's sentence, never the person-to-person one (desk bug hunt 2026-12-02, 10); a
+  // send that broke off too long has its own (7), not "full".
+  const k: Cheie = cod === "inchisa" ? (DE_LA_FIRMA || firma ? "a.inchisa.firma" : "a.inchisa") : cod === "plina" ? "pg.plina" : cod === "intrerupt" ? "pg.intrerupt" : cod === "rata" ? "pg.rata" : cod === "oprit" ? "pg.oprit"
     : e instanceof EroareRelay && e.status === 413 ? "pg.mare" : e instanceof EroareRelay && e.status === 0 ? "pg.retea" : "pg.server";
   return t(k);
 }
@@ -168,13 +170,16 @@ function atentie(): string {
 let umplute = new Set<number>();
 /**
  * The papers asked that already went on this visit: after "Send more" their slots say so and count as done, where the
- * form came back as new, "0 of 3 added", inviting the same papers again (user test 2026-11-04, L9).
+ * form came back as new, "0 of 3 added", inviting the same papers again (user test 2026-11-04, L9). Kept by the paper's
+ * name as asked ("" for an ask with no list): the list can grow when the firm adds a paper (desk bug hunt 2026-12-02, 6).
  */
-const trimiseDeja = new Set<number>();
+const trimiseDeja = new Set<string>();
+/** The asked paper slot `i` stands for, as trimiseDeja keeps it. */
+const cerutLa = (i: number) => (adresa?.fel === "cerere" ? adresa.text.ce[i] ?? "" : "");
 
 function slotHtml(s: { nume: string; piese: Piesa[] }, i: number): string {
   const n = s.piese.length;
-  const dus = !n && trimiseDeja.has(i);
+  const dus = !n && trimiseDeja.has(cerutLa(i));
   const pagini = s.piese.reduce((x, p) => x + (p.tip === "jpeg" ? 1 : 0), 0);
   // A page can have part of it hidden (./editor-negru.ts); a PDF is first turned into pages for that.
   const piese = s.piese.map((p, j) => `<span class="piesa">${p.url ? `<img src="${p.url}" alt="">` : `<span class="piesa-pdf">${ico("fisier")}<em>PDF</em></span>`}
@@ -226,7 +231,7 @@ function formular(mesaj?: string) {
   const total = numarActe();
   // A checked firm is named in the tab too, as on the page.
   if (firma) document.title = `${t("a.titlu.firma", { firma: firma.firma })} · ${aplicatie.nume}`;
-  const gata = sloturi.slice(0, ce.length || 1).filter((s, i) => s.piese.length || trimiseDeja.has(i)).length;
+  const gata = sloturi.slice(0, ce.length || 1).filter((s, i) => s.piese.length || trimiseDeja.has(cerutLa(i))).length;
   // The name and the list come from whoever made the link: a person's said as theirs, with a warning above the upload
   // (anyone can make a link that names a bank; security audit 2026-10-20). A firm's is checked.
   // A letter on the left (who asks, what for, the safety note, the phone's QR on a computer), the papers on the right;
@@ -430,9 +435,12 @@ async function trimit() {
     const trimise = fisiere.map((f) => f.nume);
     // The papers' digest, as the firm's receipt will carry it: the receipt of these papers is found by it.
     const h = firma && cheieLink ? await rezumatActe(fisiere.map((x) => x.date)).catch(() => "") : "";
-    // What was asked and not sent: said once, so "Send more" has a reason.
-    sloturi.slice(0, adresa.text.ce.length || 1).forEach((s, i) => { if (s.piese.length) trimiseDeja.add(i); });
-    const lipsa = adresa.text.ce.map((x, i) => ({ nume: mare(numeCerut(x)), i })).filter(({ i }) => !trimiseDeja.has(i));
+    // What was asked and not sent: said once, so "Send more" has a reason. The list as the firm has it now, a paper it
+    // added since the page opened included (desk bug hunt 2026-12-02, 6).
+    sloturi.slice(0, adresa.text.ce.length || 1).forEach((s, i) => { if (s.piese.length) trimiseDeja.add(cerutLa(i)); });
+    // Sent already: a request closed meanwhile keeps the list it had here; "Send more" then says it is closed.
+    await reincarcCererea();
+    const lipsa = adresa.text.ce.map((x, i) => ({ nume: mare(numeCerut(x)), i })).filter(({ i }) => !trimiseDeja.has(cerutLa(i)));
     for (const s of sloturi) for (const p of s.piese) if (p.url) URL.revokeObjectURL(p.url);
     sloturi = [];
     altDeschis = false;
@@ -452,14 +460,44 @@ async function trimit() {
       ${lipsa.length ? `<p class="banda lipsa">${lipsaHtml(lipsa)}</p>` : ""}
       <button class="buton-ton" id="inca">${ico("plus")}${tt("a.inca")}</button></div>${invitatie(firma ? "a.invit.dupa.firma" : "a.invit.dupa", { buton: true })}${piciorHtml(true)}`;
     cifruFond(el.querySelector<HTMLCanvasElement>(".sigilat .cifru-trimit")!, { alfa: 0.09 });
-    document.getElementById("inca")!.addEventListener("click", () => formular());
+    document.getElementById("inca")!.addEventListener("click", async () => {
+      // Fetched again: the firm may have added a paper, or closed the request, while this screen was up (6, 10).
+      if ((await reincarcCererea()) === "inchisa") return inchisa();
+      formular();
+    });
     for (const b of el.querySelectorAll<HTMLButtonElement>("[data-lipsa]")) b.addEventListener("click", () => laSlot(Number(b.dataset.lipsa)));
     if (h) void asteptRecipisa(h);
   } catch (e) {
     opresteCifru();
+    // Closed while the client was sending: the closed screen, not the form drawn again under an error (10).
+    if (e instanceof EroareRelay && e.cod === "inchisa") { inchisa(); return; }
     formular(eroare(e));
   }
 }
+
+/**
+ * A firm's short link's request fetched again (its list lives on the relay, `deschidCerereFirma`): a paper the firm
+ * added since the page opened is asked too, where the page told the client everything was sent (desk bug hunt
+ * 2026-12-02, 6). Only what it asks changes, and only when it opens with the same key; the firm stays as checked.
+ * "inchisa" when the request was closed meanwhile; any other failure leaves the list as it was, and so does an answer
+ * slower than TERMEN_REINCARC: the sent screen waited on it with no limit (attack round 31, L1).
+ */
+async function reincarcCererea(): Promise<"inchisa" | undefined> {
+  if (!cheieLink || !adresa || adresa.fel !== "cerere") return undefined;
+  let ceas = 0;
+  try {
+    const nou = await Promise.race([deschidCerereFirma(r, adresa.id, cheieLink), new Promise<undefined>((ok) => { ceas = window.setTimeout(ok, TERMEN_REINCARC); })]);
+    if (nou?.fel === "cerere" && adresa?.fel === "cerere" && nou.id === adresa.id && hexDe(nou.publica) === hexDe(adresa.publica)) adresa = { ...adresa, text: nou.text };
+  } catch (e) {
+    if (e instanceof EroareRelay && e.cod === "inchisa") return "inchisa";
+  } finally {
+    clearTimeout(ceas);
+  }
+  return undefined;
+}
+/** How long the page waits for the request read again, after a send or on Send more, before going on with what it has. */
+const TERMEN_REINCARC = 4000;
+const hexDe = (x: Uint8Array) => Array.from(x, (c) => c.toString(16).padStart(2, "0")).join("");
 
 /** When a receipt was left on the request, in the page's language. */
 function candRecipisa(iso: string): string {

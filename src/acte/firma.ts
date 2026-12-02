@@ -926,12 +926,30 @@ export async function schimbCerereFirma(r: Relay, apel: ApelFirma, loc: Loc, ine
   persoana?: { cheie: Persoana; recuperare: string }): Promise<CerereFirma> {
   if (!c.kl || c.fel || c.om) throw new EroareFirma(404, "inchisa");
   const kl = dinB64url(c.kl);
+  // What this seat changes, kept apart from the list it started from: a colleague's paper added meanwhile stays, this
+  // seat's is put again on the list as it is now, and the write names the contents it read (`pv`), so the server refuses
+  // it once they changed (desk bug hunt 2026-12-02, 5: one of two papers added at once was lost).
+  const taie = (l: string[]) => l.map((x) => x.trim().slice(0, 200)).filter(Boolean);
+  const dorit = taie(ce), aveam = taie(c.ce);
+  const adaug = dorit.filter((x) => !aveam.includes(x)), scot = aveam.filter((x) => !dorit.includes(x));
+  for (let incercare = 0; ; incercare++) {
+    try {
+      return await schimbOdata(r, apel, loc, inel, c, kl, adaug, scot, persoana);
+    } catch (e) {
+      if (!(e instanceof EroareRelay && e.status === 409 && e.cod === "versiune") || incercare >= 4) throw e;
+    }
+  }
+}
+
+async function schimbOdata(r: Relay, apel: ApelFirma, loc: Loc, inel: Inel, c: CerereFirma, kl: Uint8Array, adaug: string[], scot: string[],
+  persoana?: { cheie: Persoana; recuperare: string }): Promise<CerereFirma> {
   const { p } = await r<{ p?: string }>("cerere-info", { id: c.id });
   if (!p) throw new EroareFirma(404, "inchisa");
   const b = dinB64url(p);
   const text = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.subarray(0, 12) as BufferSource, additionalData: AAD_SCURT(c.id) as BufferSource },
     await aesScurt(kl, "decrypt"), b.subarray(12) as BufferSource))) as Record<string, unknown>;
-  const lista = [...new Set(ce.map((x) => x.trim().slice(0, 200)).filter(Boolean))].slice(0, 12);
+  const acum = Array.isArray(text.c) && text.c.every((x) => typeof x === "string") ? text.c as string[] : c.ce;
+  const lista = [...new Set([...acum.filter((x) => !scot.includes(x.trim().slice(0, 200))), ...adaug].map((x) => x.trim().slice(0, 200)).filter(Boolean))].slice(0, 12);
   const iv = aleator(12);
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv as BufferSource, additionalData: AAD_SCURT(c.id) as BufferSource }, await aesScurt(kl, "encrypt"),
     enc(JSON.stringify({ ...text, c: lista })) as BufferSource));
@@ -946,7 +964,7 @@ export async function schimbCerereFirma(r: Relay, apel: ApelFirma, loc: Loc, ine
   if ((c.aPersoanei && !persoana) || (!alPersoanei && !k)) throw new EroareFirma(409, "generatie");
   const m = b64url(await sigileazaPentruLacat(dinB64url(alPersoanei ? persoana.cheie.publica : k!.publica), enc(JSON.stringify(meta)), INFO_META));
   const mr = alPersoanei ? { mr: b64url(await sigileazaPentruLacat(dinB64url(persoana.recuperare), enc(JSON.stringify(meta)), INFO_META)) } : {};
-  await apel("cerere-schimba", { id: c.id, m, p: b64url(nou), g: c.g, ...mr }, loc);
+  await apel("cerere-schimba", { id: c.id, m, p: b64url(nou), g: c.g, pv: p, ...mr }, loc);
   return { ...c, ce: lista };
 }
 
